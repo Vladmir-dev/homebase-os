@@ -68,9 +68,51 @@ export default function OrderTrackingScreen() {
 
   const loadMyOrders = async () => {
     try {
-      const data = await api.getOrders();
-      const list = Array.isArray(data) ? data : data?.results || data?.orders || [];
-      setMyOrders(list);
+      const [ordersRes, bookingsRes] = await Promise.allSettled([
+        api.getOrders(),
+        api.getBookings(),
+      ]);
+
+      const ordersData =
+        ordersRes.status === 'fulfilled' ? ordersRes.value : [];
+      const ordersList: OrderRecord[] = Array.isArray(ordersData)
+        ? ordersData
+        : ordersData?.results || ordersData?.orders || [];
+
+      // Also surface bookings (service orders) so checkout submissions appear
+      // even when the /orders/ endpoint is empty or unavailable.
+      const bookingsData =
+        bookingsRes.status === 'fulfilled' ? bookingsRes.value : [];
+      const bookingsList = Array.isArray(bookingsData)
+        ? bookingsData
+        : bookingsData?.results || [];
+
+      const mappedBookings: OrderRecord[] = bookingsList.map((b: any) => ({
+        id: b.id,
+        order_number: b.order_number || `BOOKING-${b.id}`,
+        pillar: 'service',
+        status: b.status || 'pending',
+        title: b.service_name || b.category_name || b.description || `Service booking #${b.id}`,
+        description: b.description || '',
+        amount: String(b.price ?? b.amount ?? 0),
+        currency: b.currency || 'UGX',
+        asset_name: b.asset_name ?? null,
+        created_at: b.created_at || b.scheduled_time || new Date().toISOString(),
+        paid_at: b.paid_at ?? null,
+        events: [],
+      }));
+
+      // Merge, preferring real orders; de-dupe by order_number/id.
+      const seen = new Set<string>();
+      const merged: OrderRecord[] = [];
+      for (const item of [...ordersList, ...mappedBookings]) {
+        const key = String(item.order_number || item.id);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(item);
+      }
+      merged.sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
+      setMyOrders(merged);
     } catch (e) {
       // keep screen usable even if list fails; manual tracking still works
       console.warn('Failed to load orders:', e);

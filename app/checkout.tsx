@@ -23,6 +23,7 @@ export default function CheckoutScreen() {
     processCheckoutPayment,
     refreshAssetBalances,
     userProfile,
+    activeAsset,
   } = useApp();
   const [modalVisible, setModalVisible] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState(userProfile?.phone_number || '');
@@ -65,6 +66,33 @@ export default function CheckoutScreen() {
     }, 4000);
   };
 
+  const submitServiceOrders = async () => {
+    // Create a booking/order per cart item so it appears in the user's orders
+    // and in the admin portal. Failures are logged but don't block demo payment.
+    const results = await Promise.allSettled(
+      cart.flatMap((item) =>
+        Array.from({ length: Math.max(1, item.quantity) }).map(() =>
+          api.createBooking({
+            // pro_id is unknown from the marketplace payload; backend can resolve from service/category.
+            // provider id is passed as pro_id best-effort when available.
+            pro_id: item.service.providerId,
+            asset_id: activeAsset?.backendId,
+            category_id: item.service.categoryId
+              ? Number(item.service.categoryId)
+              : undefined,
+            price: item.service.price,
+            description: `${item.service.name}${item.service.descriptionPoints?.[0] ? ` — ${item.service.descriptionPoints[0]}` : ''}`,
+          } as any),
+        ),
+      ),
+    );
+    const failed = results.filter((r) => r.status === 'rejected');
+    if (failed.length) {
+      console.warn('[checkout] Some bookings failed to submit:', failed);
+    }
+    return { total: results.length, failed: failed.length };
+  };
+
   const handlePlaceOrder = async () => {
     if (!phoneNumber.trim()) {
       Alert.alert('Phone Required', 'Please enter your Mobile Money phone number.');
@@ -86,26 +114,36 @@ export default function CheckoutScreen() {
       setModalVisible(true);
 
       if (DEMO_SIMULATE_PAYMENTS) {
-        // Demo: simulate a short "processing" delay then auto-confirm.
+        // Demo: submit the actual service orders, then auto-confirm payment.
+        const orderResult = await submitServiceOrders();
         setTimeout(async () => {
           stopPolling();
           setPaymentStatus('successful');
-          setPaymentInstruction('Demo payment confirmed (no real money was charged). Order is escrowed for demo.');
+          setPaymentInstruction(
+            orderResult.failed === 0
+              ? `Demo payment confirmed (no real money charged). ${orderResult.total} service order(s) submitted for tracking.`
+              : `Demo payment confirmed. ${orderResult.total - orderResult.failed}/${orderResult.total} service order(s) submitted (some failed to submit).`,
+          );
           try {
             await refreshAssetBalances();
           } catch (_) {
             // ignore in demo
           }
-        }, 1500);
+        }, 1200);
       } else if (res.payment_id) {
+        // Real flow: record orders, then poll gateway for confirmation.
+        await submitServiceOrders();
         pollPaymentStatus(res.payment_id);
       }
     } catch (err: any) {
       console.warn('Payment initialization notice:', err);
       if (DEMO_SIMULATE_PAYMENTS) {
-        // In demo mode, never block the flow on a backend error.
+        // In demo mode, still attempt to submit orders and never block the flow.
+        try {
+          await submitServiceOrders();
+        } catch (_) {}
         setPaymentStatus('successful');
-        setPaymentInstruction('Demo payment confirmed (no real money was charged).');
+        setPaymentInstruction('Demo payment confirmed (no real money was charged). Order submitted for tracking.');
         setModalVisible(true);
       } else {
         setPaymentStatus('error');

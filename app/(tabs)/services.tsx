@@ -51,6 +51,11 @@ function toServiceItem(s: ServiceItemResponse): ServiceItem {
     descriptionPoints: s.description ? [s.description] : [],
     image: images[0],
     images,
+    // preserve backend IDs so checkout can create real bookings
+    serviceId: s.id,
+    categoryId: s.category,
+    providerId: s.provider,
+    providerEmail: s.provider_email,
   };
 }
 

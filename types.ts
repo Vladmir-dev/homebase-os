@@ -9,6 +9,11 @@ export interface ServiceItem {
   descriptionPoints: string[];
   image: string;
   images: string[];
+  // Backend IDs (needed to create bookings/orders for the actual service)
+  serviceId?: number;
+  categoryId?: number;
+  providerId?: number;
+  providerEmail?: string;
 }
 
 export interface CartItem {
