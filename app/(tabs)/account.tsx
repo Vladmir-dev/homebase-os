@@ -53,6 +53,11 @@ export default function AccountScreen() {
       route: "/my-services",
     },
     {
+      icon: "receipt-outline" as const,
+      label: "My Orders & Tracking",
+      route: "/order-tracking",
+    },
+    {
       icon: "notifications-outline" as const,
       label: "Notifications",
       badge: unreadCount > 0 ? `${unreadCount}` : undefined,

@@ -34,7 +34,7 @@ interface OrderRecord {
   asset_name?: string | null;
   created_at: string;
   paid_at?: string | null;
-  events: OrderEvent[];
+  events?: OrderEvent[];
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -62,6 +62,23 @@ export default function OrderTrackingScreen() {
   const [order, setOrder] = useState<OrderRecord | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [myOrders, setMyOrders] = useState<OrderRecord[]>([]);
+  const [listLoading, setListLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadMyOrders = async () => {
+    try {
+      const data = await api.getOrders();
+      const list = Array.isArray(data) ? data : data?.results || data?.orders || [];
+      setMyOrders(list);
+    } catch (e) {
+      // keep screen usable even if list fails; manual tracking still works
+      console.warn('Failed to load orders:', e);
+    } finally {
+      setListLoading(false);
+      setRefreshing(false);
+    }
+  };
 
   const lookup = async (raw: string) => {
     const value = raw.trim();
@@ -83,11 +100,18 @@ export default function OrderTrackingScreen() {
   };
 
   useEffect(() => {
+    loadMyOrders();
     if (initial.trim()) {
       lookup(initial);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadMyOrders();
+    if (order?.order_number) lookup(order.order_number);
+  };
 
   return (
     <View style={styles.container}>
@@ -197,6 +221,48 @@ export default function OrderTrackingScreen() {
             )}
           </View>
         ) : null}
+
+        <View style={styles.listHeaderRow}>
+          <Text style={styles.sectionLabel}>My Orders</Text>
+          <TouchableOpacity onPress={onRefresh} disabled={refreshing || listLoading}>
+            <Text style={styles.refreshLink}>{refreshing ? 'Refreshing…' : 'Refresh'}</Text>
+          </TouchableOpacity>
+        </View>
+
+        {listLoading ? (
+          <View style={styles.listLoading}>
+            <ActivityIndicator color="#2563EB" />
+          </View>
+        ) : myOrders.length === 0 ? (
+          <Text style={styles.emptyText}>No orders yet. Orders you place will appear here for tracking.</Text>
+        ) : (
+          myOrders.map((o) => (
+            <TouchableOpacity
+              key={o.order_number || o.id}
+              style={[styles.itemCard, order?.order_number === o.order_number && styles.itemCardActive]}
+              onPress={() => {
+                setQuery(o.order_number);
+                lookup(o.order_number);
+              }}
+            >
+              <View style={styles.itemHeader}>
+                <Text style={styles.orderNumber}>{o.order_number}</Text>
+                <Text
+                  style={[
+                    styles.itemBadge,
+                    { color: STATUS_COLORS[o.status] || '#2563EB', backgroundColor: '#F8FAFC' },
+                  ]}
+                >
+                  {o.status}
+                </Text>
+              </View>
+              <Text style={styles.itemTitle}>{o.title || 'Order'}</Text>
+              <Text style={styles.itemMeta}>
+                {o.pillar} | {formatMoney(o.amount, o.currency)} · {formatDate(o.created_at)}
+              </Text>
+            </TouchableOpacity>
+          ))
+        )}
       </ScrollView>
     </View>
   );
@@ -310,4 +376,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginVertical: 10,
   },
+  listHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    marginBottom: 4,
+  },
+  refreshLink: { color: '#2563EB', fontSize: 12, fontWeight: '700' },
+  listLoading: { paddingVertical: 20, alignItems: 'center' },
+  itemCardActive: { borderColor: '#2563EB', borderWidth: 1.5 },
 });

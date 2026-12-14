@@ -8,6 +8,9 @@ import { api } from '../services/api';
 
 type PaymentStatus = 'idle' | 'initializing' | 'pending' | 'successful' | 'failed' | 'error';
 
+// DEMO MODE: real payment gateway is not connected yet. Flip to false when ready.
+const DEMO_SIMULATE_PAYMENTS = true;
+
 export default function CheckoutScreen() {
   const router = useRouter();
   const {
@@ -25,7 +28,7 @@ export default function CheckoutScreen() {
   const [phoneNumber, setPhoneNumber] = useState(userProfile?.phone_number || '');
   const [loading, setLoading] = useState(false);
   const [paymentInstruction, setPaymentInstruction] = useState('');
-  const [paymentId, setPaymentId] = useState<number | null>(null);
+  const [paymentId, setPaymentId] = useState<number | string | null>(null);
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('idle');
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -81,16 +84,36 @@ export default function CheckoutScreen() {
 
       setPaymentStatus('pending');
       setModalVisible(true);
-      if (res.payment_id) {
+
+      if (DEMO_SIMULATE_PAYMENTS) {
+        // Demo: simulate a short "processing" delay then auto-confirm.
+        setTimeout(async () => {
+          stopPolling();
+          setPaymentStatus('successful');
+          setPaymentInstruction('Demo payment confirmed (no real money was charged). Order is escrowed for demo.');
+          try {
+            await refreshAssetBalances();
+          } catch (_) {
+            // ignore in demo
+          }
+        }, 1500);
+      } else if (res.payment_id) {
         pollPaymentStatus(res.payment_id);
       }
     } catch (err: any) {
       console.warn('Payment initialization notice:', err);
-      setPaymentStatus('error');
-      setPaymentInstruction(
-        `Payment request recorded. Please authorize payment on ${phoneNumber}.`,
-      );
-      setModalVisible(true);
+      if (DEMO_SIMULATE_PAYMENTS) {
+        // In demo mode, never block the flow on a backend error.
+        setPaymentStatus('successful');
+        setPaymentInstruction('Demo payment confirmed (no real money was charged).');
+        setModalVisible(true);
+      } else {
+        setPaymentStatus('error');
+        setPaymentInstruction(
+          `Payment request recorded. Please authorize payment on ${phoneNumber}.`,
+        );
+        setModalVisible(true);
+      }
     } finally {
       setLoading(false);
     }
@@ -157,7 +180,7 @@ export default function CheckoutScreen() {
 
         <View style={styles.divider} />
 
-        <Text style={styles.sectionTitle}>Flutterwave Mobile Money Details</Text>
+        <Text style={styles.sectionTitle}>Mobile Money Details (Demo)</Text>
         <View style={styles.infoCard}>
           <Text style={styles.infoLabel}>Phone Number</Text>
           <TextInput
@@ -175,10 +198,10 @@ export default function CheckoutScreen() {
 
         <View style={styles.divider} />
 
-        <Text style={styles.sectionTitle}>Payment Gateway</Text>
+        <Text style={styles.sectionTitle}>Payment</Text>
         <View style={styles.infoCard}>
           <Ionicons name="phone-portrait-outline" size={20} color="#2563EB" />
-          <Text style={styles.paymentLabel}>MTN / Airtel Mobile Money (Flutterwave Escrow)</Text>
+          <Text style={styles.paymentLabel}>MTN / Airtel Mobile Money (Simulated — no real charge)</Text>
         </View>
       </ScrollView>
 

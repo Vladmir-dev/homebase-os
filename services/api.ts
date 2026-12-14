@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 // Standard API Base URL, overridable via EXPO_PUBLIC_API_URL (e.g. .env).
-const DEFAULT_API_BASE_URL = "http://13.63.249.214/api";
+const DEFAULT_API_BASE_URL = "https://api-test.truhab.org/api";
 
 const getBaseUrl = () => {
   // const fromEnv = process.env.EXPO_PUBLIC_API_URL;
@@ -1069,7 +1069,8 @@ class ApiClient {
   }
 
   // ═══════════════════════════════════════════════════════════
-  //  PAYMENTS (FLUTTERWAVE V4) ENDPOINTS
+  //  PAYMENTS (SIMULATED — payment gateway not connected yet)
+  //  Real Flutterwave API calls are commented out below for easy restore.
   // ═══════════════════════════════════════════════════════════
 
   async initializePayment(payload: {
@@ -1082,20 +1083,47 @@ class ApiClient {
     transaction_type?: string;
     metadata?: Record<string, any>;
   }) {
-    return this.request("/payments/initialize/", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    // --- REAL IMPLEMENTATION (restore when gateway is ready) ---
+    // return this.request("/payments/initialize/", {
+    //   method: "POST",
+    //   body: JSON.stringify(payload),
+    // });
+
+    // Simulated payment: returns a fake pending payment that will "succeed".
+    console.log("[DEMO] Simulated payment initialize:", payload);
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    return {
+      payment_id: `demo-${Date.now()}`,
+      status: "pending",
+      amount: payload.amount,
+      currency: payload.currency || "UGX",
+      simulated: true,
+      next_action: {
+        payment_instruction: {
+          note: `Demo mode: simulating ${payload.payment_method || "mobile_money"} payment of ${(payload.currency || "UGX")} ${Number(payload.amount).toLocaleString()}${payload.phone_number ? ` for ${payload.phone_number}` : ""}. No real money was charged.`,
+        },
+      },
+    };
   }
 
-  async checkPaymentStatus(paymentId: number | string) {
-    return this.request(`/payments/${paymentId}/status-check/`);
+  async checkPaymentStatus(_paymentId: number | string) {
+    // --- REAL IMPLEMENTATION (restore when gateway is ready) ---
+    // return this.request(`/payments/${paymentId}/status-check/`);
+
+    // Simulated: always report success so the demo flow completes.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    return { status: "successful", simulated: true };
   }
 
-  async verifyPayment(paymentId: number | string) {
-    return this.request(`/payments/${paymentId}/verify/`, {
-      method: "POST",
-    });
+  async verifyPayment(_paymentId: number | string) {
+    // --- REAL IMPLEMENTATION (restore when gateway is ready) ---
+    // return this.request(`/payments/${paymentId}/verify/`, {
+    //   method: "POST",
+    // });
+
+    // Simulated: always verified.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    return { status: "successful", verified: true, simulated: true };
   }
 
   // ═══════════════════════════════════════════════════════════

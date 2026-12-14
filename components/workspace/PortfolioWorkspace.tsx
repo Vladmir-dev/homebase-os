@@ -283,23 +283,28 @@ export default function PortfolioWorkspace({ role, assetId }: WorkspaceProps) {
     amount: number,
   ) => {
     try {
-      await api.initializePayment({
-        amount: Math.round(amount),
-        currency: "UGX",
-        payment_method: "mobile_money",
-        phone_number: userProfile?.phone_number || "+256700111222",
-        description: `Rent Payment Prompt for ${tenantEmail}`,
-        asset_id: activeAsset?.backendId,
-        transaction_type: "rent",
-      });
+      // DEMO: payment gateway not connected — simulate a successful prompt.
+      // --- REAL IMPLEMENTATION (restore when gateway is ready) ---
+      // await api.initializePayment({
+      //   amount: Math.round(amount),
+      //   currency: "UGX",
+      //   payment_method: "mobile_money",
+      //   phone_number: userProfile?.phone_number || "+256700111222",
+      //   description: `Rent Payment Prompt for ${tenantEmail}`,
+      //   asset_id: activeAsset?.backendId,
+      //   transaction_type: "rent",
+      // });
+      // Alert.alert("Payment Prompt Triggered", `Mobile money push request sent for ${tenantEmail}!`);
+
+      await new Promise((resolve) => setTimeout(resolve, 700));
       Alert.alert(
-        "Payment Prompt Triggered",
-        `Mobile money push request sent for ${tenantEmail}!`,
+        "Demo: Payment Prompt Simulated",
+        `Simulated mobile money rent prompt of UGX ${Math.round(amount).toLocaleString()} for ${tenantEmail}.\n\nNo real money was charged (payment gateway not connected yet).`,
       );
     } catch (e: any) {
       Alert.alert(
         "Notice",
-        e.message || "Push notification sent to tenant device.",
+        e.message || "Payment prompt (demo) recorded.",
       );
     }
   };
