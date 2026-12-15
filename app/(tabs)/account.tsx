@@ -61,6 +61,7 @@ export default function AccountScreen() {
       icon: "notifications-outline" as const,
       label: "Notifications",
       badge: unreadCount > 0 ? `${unreadCount}` : undefined,
+      route: "/notifications",
     },
     {
       icon: "shield-checkmark-outline" as const,
@@ -87,7 +88,11 @@ export default function AccountScreen() {
       label: "Audit Log & Evidence Chain",
       route: "/evidence-audit",
     },
-    { icon: "settings-outline" as const, label: "Settings" },
+    {
+      icon: "settings-outline" as const,
+      label: "Profile & Settings",
+      route: "/profile-settings",
+    },
     {
       icon: "help-circle-outline" as const,
       label: "Help & Support",

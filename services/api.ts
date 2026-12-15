@@ -260,6 +260,18 @@ class ApiClient {
     return this.request("/users/me/");
   }
 
+  async updateProfile(payload: {
+    first_name?: string;
+    last_name?: string;
+    phone_number?: string | null;
+    preferred_language?: string;
+  }) {
+    return this.request("/users/me/", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  }
+
   async logout() {
     await this.clearTokens();
   }
@@ -1044,6 +1056,13 @@ class ApiClient {
     return this.request(`/evidence/${evidenceId}/`);
   }
 
+  async getEvidenceIntegrity(assetId?: number | string) {
+    const endpoint = assetId
+      ? `/evidence/integrity/?asset=${assetId}`
+      : "/evidence/integrity/";
+    return this.request(endpoint);
+  }
+
   async verifyEvidence(evidenceId: number | string) {
     return this.request(`/evidence/${evidenceId}/verify/`, {
       method: "POST",
@@ -1140,6 +1159,14 @@ class ApiClient {
 
   async getUnreadCount() {
     return this.request("/notifications/unread-count/");
+  }
+
+  async markNotificationRead(id: number | string) {
+    return this.request(`/notifications/${id}/mark-read/`, { method: "POST" });
+  }
+
+  async markAllNotificationsRead() {
+    return this.request("/notifications/mark-all-read/", { method: "POST" });
   }
 
   async getReports() {

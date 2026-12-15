@@ -31,6 +31,8 @@ export interface UserProfile {
   first_name: string;
   last_name: string;
   phone_number?: string;
+  preferred_language?: string;
+  nira_id?: string | null;
   reliability_score?: number;
   reliability_strikes?: number;
   reliability_band?: string;
@@ -92,6 +94,7 @@ interface AppContextType {
   serviceFee: number;
   grandTotal: number;
   refreshAssetBalances: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -319,6 +322,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   );
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
+  const refreshProfile = async () => {
+    try {
+      const profile = await api.getProfile();
+      setUserProfile(profile);
+    } catch (e) {
+      console.warn('Failed to refresh profile:', e);
+    }
+  };
+
   // Real Auth Actions
   const login = async (email: string, password: string) => {
     try {
@@ -473,6 +485,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         serviceFee,
         grandTotal,
         refreshAssetBalances,
+        refreshProfile,
       }}
     >
       {children}

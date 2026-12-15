@@ -113,8 +113,22 @@ export default function EvidenceAuditScreen() {
     }
     setVerifyingChain(true);
     try {
-      const result = await verifyChain(list);
-      setChainStatus(result);
+      // Prefer backend integrity check (same source of truth as admin portal).
+      const server = await api.getEvidenceIntegrity(activeAsset?.backendId).catch(() => null);
+      if (server && typeof server.valid === 'boolean') {
+        const brokenIds = Array.isArray(server.records)
+          ? server.records.filter((r: any) => r.ok === false).map((r: any) => Number(r.id))
+          : (server.broken_evidence_id ? [Number(server.broken_evidence_id)] : []);
+        setChainStatus({
+          valid: !!server.valid,
+          checked: Number(server.checked ?? list.length),
+          brokenIds,
+        });
+      } else {
+        // Fallback: client-side SHA-256 recomputation.
+        const result = await verifyChain(list);
+        setChainStatus(result);
+      }
     } catch (error: any) {
       setChainStatus({ valid: false, checked: list.length, brokenIds: [] });
     } finally {
