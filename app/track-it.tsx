@@ -91,6 +91,7 @@ export default function TrackItScreen() {
         asset: activeAsset?.backendId,
         category: budgetCategory,
         monthly_limit: parseFloat(budgetLimit),
+        currency: 'UGX',
         month: selectedMonth,
         year: selectedYear,
       });
@@ -98,7 +99,12 @@ export default function TrackItScreen() {
       setBudgetLimit('');
       fetchData();
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to create budget.');
+      const msg = String(err?.message || '');
+      if (/already exists|unique set/i.test(msg)) {
+        Alert.alert('Already exists', 'A budget for this category and month already exists for this asset.');
+      } else {
+        Alert.alert('Error', msg && msg !== '{}' ? msg : 'Failed to create budget. Make sure the backend is updated and try again.');
+      }
     } finally {
       setActionLoading(false);
     }

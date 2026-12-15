@@ -641,11 +641,15 @@ class ApiClient {
     return this.request("/rent-payments/");
   }
 
+  // Same payload the admin portal sends (see homebase-admin RentPaymentsPage).
+  // Backend serializer uses `lease`, not `lease_id`.
   async createRentPayment(payload: {
-    lease_id: number;
+    lease: number;
     amount: number;
     period_month: number;
     period_year: number;
+    currency?: string;
+    status?: "pending" | "confirmed" | "late" | "partial" | "failed";
   }) {
     return this.request("/rent-payments/", {
       method: "POST",

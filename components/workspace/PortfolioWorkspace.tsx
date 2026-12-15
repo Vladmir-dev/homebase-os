@@ -281,31 +281,84 @@ export default function PortfolioWorkspace({ role, assetId }: WorkspaceProps) {
   const handlePushPaymentPrompt = async (
     tenantEmail: string,
     amount: number,
+    leaseId?: number,
   ) => {
+    if (!leaseId) {
+      Alert.alert("Payment Failed", "No active lease found for this payment.");
+      return;
+    }
+
     try {
-      // DEMO: payment gateway not connected — simulate a successful prompt.
+      // DEMO: do exactly what the admin portal does — create a RentPayment
+      // record directly via POST /rent-payments/. This really hits the backend
+      // DB so the admin panel picks it up; no payment gateway is involved.
+      //
       // --- REAL IMPLEMENTATION (restore when gateway is ready) ---
-      // await api.initializePayment({
+      // const init = await api.initializePayment({
       //   amount: Math.round(amount),
       //   currency: "UGX",
       //   payment_method: "mobile_money",
       //   phone_number: userProfile?.phone_number || "+256700111222",
-      //   description: `Rent Payment Prompt for ${tenantEmail}`,
+      //   description: `Rent payment for ${tenantEmail}`,
       //   asset_id: activeAsset?.backendId,
       //   transaction_type: "rent",
+      //   metadata: { lease_id: leaseId },
       // });
-      // Alert.alert("Payment Prompt Triggered", `Mobile money push request sent for ${tenantEmail}!`);
+      // await api.checkPaymentStatus(init.payment_id);
+      // await api.verifyPayment(init.payment_id);
+      // -----------------------------------------------------------
+      const now = new Date();
+      const period_month = now.getMonth() + 1;
+      const period_year = now.getFullYear();
+      const periodLabel = now.toLocaleDateString(undefined, {
+        month: "long",
+        year: "numeric",
+      });
 
-      await new Promise((resolve) => setTimeout(resolve, 700));
+      // Idempotent demo: the backend enforces one RentPayment per
+      // lease/month/year, so don't POST a duplicate.
+      const existing = payments.find(
+        (p: any) =>
+          Number(p.lease) === Number(leaseId) &&
+          Number(p.period_month) === period_month &&
+          Number(p.period_year) === period_year,
+      );
+      if (existing) {
+        Alert.alert(
+          "Already Recorded",
+          `RentPayment #${existing.id} for ${tenantEmail} (${periodLabel}) is already in the backend with status "${existing.status || "pending"}". No duplicate was created.`,
+        );
+        return;
+      }
+
+      const res: any = await api.createRentPayment({
+        lease: leaseId, // backend field is `lease` (admin uses this too)
+        amount: Math.round(amount),
+        period_month,
+        period_year,
+      });
+
+      // Refresh lease statement/payments so the tenant sees it too.
+      await loadData();
       Alert.alert(
-        "Demo: Payment Prompt Simulated",
-        `Simulated mobile money rent prompt of UGX ${Math.round(amount).toLocaleString()} for ${tenantEmail}.\n\nNo real money was charged (payment gateway not connected yet).`,
+        "Demo: Rent Payment Recorded",
+        `Simulated rent payment of UGX ${Math.round(amount).toLocaleString()} for ${tenantEmail} was recorded in the backend (no real money charged).${res?.id ? `\n\nRentPayment #${res.id} is visible in the admin panel.` : ""}`,
       );
     } catch (e: any) {
-      Alert.alert(
-        "Notice",
-        e.message || "Payment prompt (demo) recorded.",
-      );
+      const msg = String(e?.message || "");
+      // DRF's UniqueTogetherValidator message doesn't include "already exists".
+      if (/already exists|unique set|unique together/i.test(msg)) {
+        await loadData();
+        Alert.alert(
+          "Already Recorded",
+          `A rent payment for ${tenantEmail} is already recorded for this period in the backend. No duplicate was created.`,
+        );
+      } else {
+        Alert.alert(
+          "Payment Failed",
+          msg || "Could not record simulated rent payment.",
+        );
+      }
     }
   };
 
@@ -698,6 +751,7 @@ export default function PortfolioWorkspace({ role, assetId }: WorkspaceProps) {
                     handlePushPaymentPrompt(
                       lease.tenant_email || "tenant",
                       parseFloat(lease.monthly_rent || "0"),
+                      lease.id,
                     )
                   }
                 >
@@ -1060,6 +1114,7 @@ export default function PortfolioWorkspace({ role, assetId }: WorkspaceProps) {
                       handlePushPaymentPrompt(
                         currentLease.tenant_email || "tenant",
                         rentAmount || 0,
+                        currentLease.id,
                       )
                     }
                   >

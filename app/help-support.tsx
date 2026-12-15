@@ -124,14 +124,30 @@ export default function HelpSupportScreen() {
     }
     setSaving(true);
     try {
-      await api.createFeedback({
+      const payload: any = {
         category,
         subject: subject.trim(),
         message: message.trim(),
         ...(rating ? { rating } : {}),
         ...(orderNumber.trim() ? { order_number: orderNumber.trim() } : {}),
         ...(activeAsset?.backendId ? { asset: activeAsset.backendId } : {}),
-      });
+      };
+      try {
+        await api.createFeedback(payload);
+      } catch (assetError: any) {
+        // The backend only allows feedback tied to an asset the user owns or
+        // has an active AssetRole on. If the selected asset is stale/not
+        // linked to this account, retry without it so feedback still submits.
+        if (
+          payload.asset &&
+          /do not have access to this asset/i.test(String(assetError?.message || ''))
+        ) {
+          delete payload.asset;
+          await api.createFeedback(payload);
+        } else {
+          throw assetError;
+        }
+      }
       Alert.alert('Submitted', 'Thank you. Your feedback has been received.');
       resetForm();
       setShowForm(false);
